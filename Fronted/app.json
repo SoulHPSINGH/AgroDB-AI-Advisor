@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "AgroDB AI Advisor",
+    "slug": "agrodb-ai-advisor",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#064E3B"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Capture crop photos for AI Crop Doctor inspection.",
+        "NSPhotoLibraryUsageDescription": "Upload crop photos for AI Crop Doctor analysis.",
+        "NSLocationWhenInUseUsageDescription": "Use farm coordinates for crop recommendation and weather updates.",
+        "NSMicrophoneUsageDescription": "Use voice input to ask the AI Crop Doctor agricultural questions."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#064E3B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "RECORD_AUDIO"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-audio",
+      "expo-sharing"
+    ]
+  }
+}
