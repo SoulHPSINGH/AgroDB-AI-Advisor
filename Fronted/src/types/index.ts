@@ -198,3 +198,49 @@ export interface GeneratedReport {
   summary: Record<string, any>;
   created_at: string;
 }
+
+export interface WeatherForecastDay {
+  date: string;
+  temp_max_c: number | null;
+  temp_min_c: number | null;
+  rainfall_mm: number;
+  rain_probability_pct?: number | null;
+  uv_index_max?: number | null;
+  condition?: string;
+}
+
+export interface WeatherResponse {
+  location: string;
+  latitude: number;
+  longitude: number;
+  timezone?: string;
+  observation_time?: string;
+  tracking_mode: 'gps_coordinates' | 'city_search' | 'ip_geolocation' | 'default_location' | string;
+  temperature_c: number;
+  feels_like_c?: number;
+  dew_point_c?: number | null;
+  pressure_hpa?: number | null;
+  cloud_cover_pct?: number | null;
+  uv_index_max?: number | null;
+  sunrise?: string | null;
+  sunset?: string | null;
+  humidity_pct: number;
+  wind_speed_kmh: number;
+  rainfall_mm: number;
+  weather_code?: number | null;
+  condition: string;
+  source: string;
+  updated_at?: string;
+  notice?: string;
+  advisory_tips?: string[];
+  forecast: WeatherForecastDay[];
+}
+
+export interface WeatherLocationOption {
+  name: string;
+  admin1?: string | null;
+  country?: string | null;
+  display_name: string;
+  latitude: number;
+  longitude: number;
+}

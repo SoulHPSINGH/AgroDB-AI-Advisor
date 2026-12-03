@@ -3,7 +3,7 @@ import { useAppStore } from '../store/appStore';
 import { useAuthStore } from '../store/authStore';
 
 export const api = axios.create({
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -34,6 +34,9 @@ export function extractApiError(error: any, fallback = 'Request failed. Check ba
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail) && detail.length > 0) {
     return detail.map((d: any) => d?.msg || JSON.stringify(d)).join(', ');
+  }
+  if (error?.code === 'ECONNABORTED' || /timeout/i.test(error?.message || '')) {
+    return 'Server is waking up or timed out. Please retry in a few seconds.';
   }
   if (error?.message) return error.message;
   return fallback;

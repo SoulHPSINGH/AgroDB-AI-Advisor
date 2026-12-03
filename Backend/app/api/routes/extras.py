@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pymongo.database import Database
 
@@ -16,48 +16,49 @@ from app.schemas.extras import (
     IrrigationScheduleUpdate,
     NotificationOut,
 )
-from app.services.weather_service import get_weather_for_location
+from app.services.market_service import get_live_market_prices
+from app.services.weather_service import get_weather_for_location, search_weather_locations
 
 router = APIRouter(prefix="/api", tags=["Additional Modules"])
 
 
 @router.get("/weather")
 async def weather_dashboard(
-    city: str = Query(default="Lucknow"),
-    lat: float = Query(default=26.8467),
-    lon: float = Query(default=80.9462),
+    city: Optional[str] = Query(default=None),
+    lat: Optional[float] = Query(default=None, ge=-90, le=90),
+    lon: Optional[float] = Query(default=None, ge=-180, le=180),
+    auto_ip: bool = Query(default=True),
     _user: Dict[str, Any] = Depends(get_current_user),
 ):
-    return await get_weather_for_location(city=city, lat=lat, lon=lon)
+    if (lat is None) != (lon is None):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Both 'lat' and 'lon' must be provided together.",
+        )
+    try:
+        return await get_weather_for_location(city=city, lat=lat, lon=lon, auto_ip=auto_ip)
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
+@router.get("/weather/locations")
+async def weather_location_search(
+    q: str = Query(..., min_length=2),
+    limit: int = Query(default=5, ge=1, le=10),
+    _user: Dict[str, Any] = Depends(get_current_user),
+):
+    return {"items": await search_weather_locations(query=q, limit=limit)}
 
 
 @router.get("/market-prices")
-def market_prices_dashboard(
+async def market_prices_dashboard(
+    state: Optional[str] = Query(default=None),
+    refresh: bool = Query(default=False),
     db: Database = Depends(get_db),
     _user: Dict[str, Any] = Depends(get_current_user),
 ):
     crops = list(db.crops.find({}).sort("crop_id", 1))
-    items = [
-        {
-            "crop_id": c["crop_id"],
-            "crop_name": c["crop_name"],
-            "hindi_name": c["hindi_name"],
-            "season": c["season"],
-            "reference_price_inr_per_qtl": c["market_price_per_quintal"],
-            "sample_mandi_low": round(c["market_price_per_quintal"] * 0.92, 0),
-            "sample_mandi_high": round(c["market_price_per_quintal"] * 1.08, 0),
-            "trend": "Stable" if c["crop_id"] % 2 == 0 else "Firm",
-            "source_label": "Sample Reference Dataset (not live Agmarknet feed)",
-        }
-        for c in crops
-    ]
-    return {
-        "disclaimer": (
-            "No live mandi API provider is configured. Values shown are sample planning reference figures; "
-            "verify current local APMC / e-NAM / official CACP MSP notifications before selling."
-        ),
-        "items": items,
-    }
+    return await get_live_market_prices(crops=crops, state=state, force_refresh=refresh)
 
 
 @router.get("/inventory", response_model=List[FertilizerInventoryOut])

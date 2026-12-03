@@ -22,6 +22,7 @@ class Settings(BaseSettings):
 
     GOOGLE_CLIENT_IDS: str = ""
     OPENWEATHER_API_KEY: str = ""
+    DATA_GOV_API_KEY: str = ""
 
     CORS_ORIGINS: str = "*"
     ENABLE_DEMO_OTP: bool = True

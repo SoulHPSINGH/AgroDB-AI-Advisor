@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   StyleSheet,
   Alert,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import * as Speech from 'expo-speech';
 import * as ImagePicker from 'expo-image-picker';
@@ -46,6 +47,9 @@ export const CropDoctorScreen: React.FC<{ navigation: any; route: any }> = ({ na
   const [messages, setMessages] = useState<ChatBubble[]>([]);
   const [sending, setSending] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [inlineListening, setInlineListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const recRef = useRef<any>(null);
 
   useEffect(() => {
     if (route?.params?.initialPrompt) setInput(route.params.initialPrompt);
@@ -55,7 +59,7 @@ export const CropDoctorScreen: React.FC<{ navigation: any; route: any }> = ({ na
   const speakText = (text: string, lang: 'hi' | 'hinglish' | 'en') => {
     Speech.stop();
     setSpeaking(true);
-    const clean = text.replace(/\*\*/g, '');
+    const clean = text.replace(/[*#_`>|~]/g, ' ').replace(/₹/g, ' Rupees ').replace(/\s+/g, ' ').trim();
     Speech.speak(clean, {
       language: lang === 'hi' ? 'hi-IN' : 'en-IN',
       rate: 0.95,
@@ -63,6 +67,46 @@ export const CropDoctorScreen: React.FC<{ navigation: any; route: any }> = ({ na
       onStopped: () => setSpeaking(false),
       onError: () => setSpeaking(false),
     });
+  };
+
+  const handleInlineVoice = () => {
+    setVoiceError(null);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (SpeechRec) {
+        if (inlineListening && recRef.current) {
+          try { recRef.current.stop(); } catch {}
+          setInlineListening(false);
+          return;
+        }
+        const rec = new SpeechRec();
+        recRef.current = rec;
+        rec.lang = aiLang === 'en' ? 'en-IN' : 'hi-IN';
+        rec.interimResults = true;
+        let finalText = '';
+        setInlineListening(true);
+        rec.onresult = (ev: any) => {
+          let interim = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const t = ev.results[i][0]?.transcript || '';
+            if (ev.results[i].isFinal) finalText += (finalText ? ' ' : '') + t;
+            else interim += t;
+          }
+          setInput((finalText || interim).trim());
+        };
+        rec.onerror = (ev: any) => {
+          setInlineListening(false);
+          setVoiceError(`Mic error (${ev?.error || 'blocked'}) — open Voice Assistant or type below.`);
+        };
+        rec.onend = () => {
+          setInlineListening(false);
+          if (finalText.trim()) sendMessage(finalText.trim());
+        };
+        rec.start();
+        return;
+      }
+    }
+    navigation.navigate('VoiceAssistant');
   };
 
   const pickImage = async () => {
@@ -255,6 +299,12 @@ export const CropDoctorScreen: React.FC<{ navigation: any; route: any }> = ({ na
         </View>
       ) : null}
 
+      {voiceError ? (
+        <View style={{ backgroundColor: '#7F1D1D', paddingHorizontal: 14, paddingVertical: 6 }}>
+          <Text style={{ color: '#FECACA', fontSize: 12 }}>{voiceError}</Text>
+        </View>
+      ) : null}
+
       <View style={styles.composer}>
         <TouchableOpacity onPress={pickImage} style={styles.iconBtn}>
           <Ionicons name="camera-outline" size={22} color="#A7F3D0" />
@@ -268,8 +318,8 @@ export const CropDoctorScreen: React.FC<{ navigation: any; route: any }> = ({ na
           multiline
         />
         <VoiceButton
-          listening={false}
-          onPress={() => navigation.navigate('VoiceAssistant')}
+          listening={inlineListening}
+          onPress={handleInlineVoice}
         />
         <TouchableOpacity onPress={() => sendMessage()} style={styles.sendBtn} disabled={sending}>
           <Ionicons name="send" size={18} color={COLORS.white} />

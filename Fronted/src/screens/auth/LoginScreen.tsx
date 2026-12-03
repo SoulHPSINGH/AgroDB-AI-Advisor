@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -33,6 +33,10 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const [demoLoading, setDemoLoading] = useState(false);
   const [showApiConfig, setShowApiConfig] = useState(false);
   const [tempUrl, setTempUrl] = useState(apiBaseUrl);
+
+  useEffect(() => {
+    setTempUrl(apiBaseUrl);
+  }, [apiBaseUrl]);
 
   const handleEmailLogin = async () => {
     if (!email.trim() || !password) {
@@ -240,11 +244,11 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           {showApiConfig ? (
             <View style={[styles.card, { marginTop: 8 }]}>
               <CustomInput
-                label="FastAPI Base URL (use LAN IP on physical phone)"
+                label="FastAPI Base URL"
                 value={tempUrl}
                 onChangeText={setTempUrl}
                 autoCapitalize="none"
-                placeholder="http://192.168.1.10:8000"
+                placeholder="https://agrodb-ai-advisor.onrender.com"
               />
               <CustomButton
                 title="Save Backend URL"

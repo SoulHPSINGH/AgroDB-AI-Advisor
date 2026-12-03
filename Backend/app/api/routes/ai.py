@@ -10,7 +10,7 @@ from app.schemas.ai import (
     AIChatRequest,
     AIChatResponse,
 )
-from app.services.groq_service import run_groq_agronomist
+from app.services.groq_service import run_groq_agronomist, transcribe_audio_with_groq
 
 router = APIRouter(prefix="/api/ai", tags=["Groq AI Agronomist"])
 
@@ -187,6 +187,25 @@ def generate_ai_advisory_report(
     }
     db.ai_advisories.insert_one(adv_doc)
     return _advisory_to_out(adv_doc, db)
+
+
+@router.post("/transcribe")
+async def transcribe_voice(
+    language: str = Form(default="hi"),
+    audio: UploadFile = File(...),
+    _user: Dict[str, Any] = Depends(get_current_user),
+):
+    audio_bytes = await audio.read()
+    text, mode, notice = transcribe_audio_with_groq(
+        audio_bytes=audio_bytes,
+        filename=audio.filename or "voice.webm",
+        language=language,
+    )
+    return {
+        "text": text or "",
+        "provider_mode": mode,
+        "notice": notice,
+    }
 
 
 @router.get("/advisories", response_model=List[AIAdvisoryOut])

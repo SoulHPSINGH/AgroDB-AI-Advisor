@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Switch, StyleSheet, Alert } from 'react-native';
 import { COLORS, SHADOWS } from '../../constants/colors';
-import { APP_CONFIG } from '../../constants/config';
+import { APP_CONFIG, RENDER_API_URL } from '../../constants/config';
 import { useAppStore } from '../../store/appStore';
 import { extrasService } from '../../services/extrasService';
 import { extractApiError } from '../../services/api';
@@ -37,6 +37,10 @@ export const SettingsScreen: React.FC = () => {
       setChecking(false);
     }
   };
+
+  useEffect(() => {
+    setUrlInput(apiBaseUrl);
+  }, [apiBaseUrl]);
 
   useEffect(() => {
     checkHealth();
@@ -86,6 +90,18 @@ export const SettingsScreen: React.FC = () => {
               style={{ flex: 1 }}
             />
             <CustomButton title="Test Connection" variant="secondary" onPress={checkHealth} loading={checking} style={{ flex: 1 }} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+            <CustomButton
+              title="Use Render Cloud"
+              variant="outline"
+              onPress={async () => {
+                setUrlInput(RENDER_API_URL);
+                await setApiBaseUrl(RENDER_API_URL);
+                await checkHealth();
+              }}
+              style={{ flex: 1 }}
+            />
           </View>
 
           {health ? (

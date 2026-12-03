@@ -5,8 +5,11 @@ import { getDefaultApiBaseUrl } from '../constants/config';
 
 const STORAGE_LANG_KEY = 'agrodb_language';
 const STORAGE_API_URL_KEY = 'agrodb_api_base_url';
+const STORAGE_API_DEFAULT_MIGRATED_KEY = 'agrodb_api_render_migrated_v1';
 const STORAGE_VOICE_AUTO_KEY = 'agrodb_voice_auto_reply';
 const STORAGE_THEME_COMPACT_KEY = 'agrodb_compact_mode';
+
+const LEGACY_LOCAL_URLS = new Set(['http://localhost:8000', 'http://10.0.2.2:8000']);
 
 interface AppState {
   language: AppLanguage;
@@ -31,15 +34,27 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   hydratePreferences: async () => {
     try {
-      const [lang, url, voice, compact] = await Promise.all([
+      const [lang, url, migrated, voice, compact] = await Promise.all([
         AsyncStorage.getItem(STORAGE_LANG_KEY),
         AsyncStorage.getItem(STORAGE_API_URL_KEY),
+        AsyncStorage.getItem(STORAGE_API_DEFAULT_MIGRATED_KEY),
         AsyncStorage.getItem(STORAGE_VOICE_AUTO_KEY),
         AsyncStorage.getItem(STORAGE_THEME_COMPACT_KEY),
       ]);
+      const defaultUrl = getDefaultApiBaseUrl();
+      let resolvedUrl = url && url.trim() ? url.trim().replace(/\/+$/, '') : defaultUrl;
+      if (!migrated && LEGACY_LOCAL_URLS.has(resolvedUrl)) {
+        resolvedUrl = defaultUrl;
+        await Promise.all([
+          AsyncStorage.setItem(STORAGE_API_URL_KEY, resolvedUrl),
+          AsyncStorage.setItem(STORAGE_API_DEFAULT_MIGRATED_KEY, 'true'),
+        ]);
+      } else if (!migrated) {
+        await AsyncStorage.setItem(STORAGE_API_DEFAULT_MIGRATED_KEY, 'true');
+      }
       set({
         language: lang === 'hi' ? 'hi' : 'en',
-        apiBaseUrl: url && url.trim() ? url.trim().replace(/\/+$/, '') : getDefaultApiBaseUrl(),
+        apiBaseUrl: resolvedUrl,
         autoVoiceReply: voice !== 'false',
         compactMode: compact === 'true',
         hydrated: true,

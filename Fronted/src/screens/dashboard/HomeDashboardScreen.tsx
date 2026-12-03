@@ -8,14 +8,16 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SHADOWS } from '../../constants/colors';
 import { t } from '../../constants/i18n';
 import { useAppStore } from '../../store/appStore';
 import { useAuthStore } from '../../store/authStore';
 import { analyticsService } from '../../services/analyticsService';
+import { extrasService } from '../../services/extrasService';
 import { extractApiError } from '../../services/api';
-import { DashboardSummary, UserRole } from '../../types';
+import { DashboardSummary, UserRole, WeatherResponse } from '../../types';
 import { LanguageSwitcher } from '../../components/common/LanguageSwitcher';
 import { StatCard } from '../../components/cards/StatCard';
 import { LoadingIndicator } from '../../components/common/LoadingIndicator';
@@ -25,15 +27,40 @@ export const HomeDashboardScreen: React.FC<{ navigation: any }> = ({ navigation 
   const { language } = useAppStore();
   const { user, activeRolePreview, setActiveRolePreview } = useAuthStore();
   const [data, setData] = useState<DashboardSummary | null>(null);
+  const [weather, setWeather] = useState<WeatherResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showRoleMenu, setShowRoleMenu] = useState(false);
 
+  const loadLocalWeather = useCallback(async () => {
+    try {
+      const perm = await Location.getForegroundPermissionsAsync();
+      if (perm.status === 'granted') {
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const w = await extrasService.weather({
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+        });
+        setWeather(w);
+        return;
+      }
+    } catch {
+      // Fall through to default city weather
+    }
+    try {
+      const w = await extrasService.weather({ city: 'Lucknow' });
+      setWeather(w);
+    } catch {
+      // Weather strip is optional on home dashboard
+    }
+  }, []);
+
   const loadDashboard = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
+    loadLocalWeather();
     try {
       const summary = await analyticsService.getDashboard();
       setData(summary);
@@ -43,7 +70,7 @@ export const HomeDashboardScreen: React.FC<{ navigation: any }> = ({ navigation 
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [loadLocalWeather]);
 
   useEffect(() => {
     const unsub = navigation.addListener('focus', () => {
@@ -172,6 +199,28 @@ export const HomeDashboardScreen: React.FC<{ navigation: any }> = ({ navigation 
           <ErrorState message={error} onRetry={() => loadDashboard(false)} />
         ) : data ? (
           <>
+            {weather ? (
+              <TouchableOpacity
+                onPress={() => navigation.navigate('WeatherDashboard')}
+                style={[styles.weatherStrip, SHADOWS.card]}
+              >
+                <View style={styles.weatherLeft}>
+                  <Ionicons name="partly-sunny" size={28} color="#EA580C" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.weatherTitle} numberOfLines={1}>
+                      {weather.location} • {weather.temperature_c}°C
+                    </Text>
+                    <Text style={styles.weatherSub} numberOfLines={1}>
+                      {weather.condition} • 💧 {weather.humidity_pct}% • 💨 {weather.wind_speed_kmh} km/h
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.weatherCta}>
+                  <Text style={styles.weatherCtaText}>Track →</Text>
+                </View>
+              </TouchableOpacity>
+            ) : null}
+
             <View style={styles.statsGrid}>
               <StatCard title={t(language, 'totalFarmers')} value={data.total_farmers} icon="people" tint="#047857" />
               <StatCard title={t(language, 'totalFarms')} value={data.total_farms} icon="map" tint="#0284C7" />
@@ -385,6 +434,28 @@ const styles = StyleSheet.create({
   },
   navChipText: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
   scrollBody: { padding: 14, paddingBottom: 32 },
+  weatherStrip: {
+    backgroundColor: '#FFFBEB',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  weatherLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  weatherTitle: { fontSize: 14, fontWeight: '800', color: '#92400E' },
+  weatherSub: { fontSize: 11, color: '#78350F', marginTop: 2 },
+  weatherCta: {
+    backgroundColor: '#EA580C',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  weatherCtaText: { color: COLORS.white, fontSize: 11, fontWeight: '700' },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   sectionHeader: {
     flexDirection: 'row',

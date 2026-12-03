@@ -55,6 +55,31 @@ export const aiService = {
     return data;
   },
 
+  async transcribeAudio(payload: {
+    audioUri: string;
+    language: 'en' | 'hi' | 'hinglish';
+    mimeType?: string;
+  }): Promise<{ text: string; provider_mode: string; notice?: string | null }> {
+    const form = new FormData();
+    form.append('language', payload.language);
+    if (typeof window !== 'undefined' && payload.audioUri.startsWith('blob:')) {
+      const resp = await fetch(payload.audioUri);
+      const blob = await resp.blob();
+      form.append('audio', blob, 'voice.webm');
+    } else {
+      const filename = payload.audioUri.split('/').pop() || 'voice.m4a';
+      form.append('audio', {
+        uri: payload.audioUri,
+        name: filename,
+        type: payload.mimeType || 'audio/m4a',
+      } as any);
+    }
+    const { data } = await api.post('/api/ai/transcribe', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data;
+  },
+
   async generateAdvisoryReport(payload: {
     farmer_id?: number;
     crop_id?: number;
